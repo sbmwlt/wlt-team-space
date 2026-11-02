@@ -54,7 +54,7 @@ import {
 const micrositeSchema = z.object({
   name: z.string().min(2, "Name is required"),
   type: z.enum(["consumer", "business"]),
-  email: z.string().email().optional(),
+  email: z.string().email().optional().or(z.literal("")),
   phone: z.string().optional(),
   banner: z.any().optional(),
   aboutDesc: z.string().optional(),
