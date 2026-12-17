@@ -151,12 +151,29 @@ export const getMicroSiteById = async (req, res) => {
 export const updateMicroSite = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, socialLinks, isPromotional, isActive, linkAuditReviewed, ...rest } =
+    const { name, slug, socialLinks, isPromotional, isActive, linkAuditReviewed, ...rest } =
       req.body;
 
     const microsite = await Microsite.findByPk(id);
     if (!microsite) {
       return res.status(404).json({ error: "Microsite not found" });
+    }
+
+    // Changing the slug changes the microsite's public URL.
+    let newSlug;
+    if (slug !== undefined) {
+      newSlug = slugify(String(slug), { lower: true, strict: true });
+      if (!newSlug) {
+        return res.status(400).json({ error: "Slug is required" });
+      }
+      if (newSlug !== microsite.slug) {
+        const taken = await Microsite.findOne({ where: { slug: newSlug } });
+        if (taken) {
+          return res
+            .status(400)
+            .json({ error: `Slug "${newSlug}" is already in use` });
+        }
+      }
     }
 
     const parsedSocialLinks =
@@ -248,6 +265,7 @@ export const updateMicroSite = async (req, res) => {
 
     await microsite.update({
       ...(name && { name }),
+      ...(newSlug && { slug: newSlug }),
       ...rest,
       ...(isPromotional !== undefined && { isPromotional: isPromotional === "true" }),
       ...(isActive !== undefined && { isActive: isActive === "true" }),

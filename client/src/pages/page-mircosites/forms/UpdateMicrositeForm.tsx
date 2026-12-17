@@ -17,6 +17,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "react-hot-toast";
+import axios from "axios";
 import {
   Info,
   Palette,
@@ -27,6 +28,7 @@ import {
   Settings2,
   AtSign,
   Phone,
+  Globe,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,6 +52,14 @@ export type { MicroSite } from "@/types/Microsite";
 
 const micrositeSchema = z.object({
   name: z.string().min(2, "Name is required"),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "Slug is required")
+    .regex(
+      /^[a-z0-9]+(-[a-z0-9]+)*$/,
+      "Use lowercase letters, numbers and single hyphens only",
+    ),
   type: z.enum(["consumer", "business"]),
   email: z.string().email().optional().or(z.literal("")),
   phone: z.string().optional(),
@@ -115,6 +125,7 @@ export default function UpdateMicrositeForm({
     resolver: zodResolver(micrositeSchema),
     defaultValues: {
       name: "",
+      slug: "",
       type: "consumer",
       email: "",
       phone: "",
@@ -167,6 +178,7 @@ export default function UpdateMicrositeForm({
 
     form.reset({
       name: microsite.name || "",
+      slug: microsite.slug || "",
       type: microsite.type || "consumer",
       email: microsite.email || "",
       phone: microsite.phone || "",
@@ -222,6 +234,7 @@ export default function UpdateMicrositeForm({
       const formData = new FormData();
 
       formData.append("name", values.name);
+      formData.append("slug", values.slug);
       formData.append("type", values.type);
       formData.append("color", values.color);
       formData.append("isPromotional", String(values.isPromotional));
@@ -296,8 +309,12 @@ export default function UpdateMicrositeForm({
       onSuccess?.();
     } catch (error) {
       console.error("Error:", error);
+      const serverMessage = axios.isAxiosError(error)
+        ? error.response?.data?.error
+        : undefined;
       toast.error(
-        error instanceof Error ? error.message : "Error updating microsite",
+        serverMessage ||
+          (error instanceof Error ? error.message : "Error updating microsite"),
       );
     }
   };
@@ -309,7 +326,7 @@ export default function UpdateMicrositeForm({
         <Section
           icon={Info}
           title="Basic Details"
-          description="Name and contact information."
+          description="Name, link and contact information."
           badge={microsite.type && <TypeBadge type={microsite.type} />}
         >
           <FormField
@@ -321,6 +338,41 @@ export default function UpdateMicrositeForm({
                 <FormControl>
                   <Input placeholder="Default Microsite" {...field} />
                 </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="slug"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Slug / URL</FormLabel>
+                <FormControl>
+                  <IconInput
+                    icon={Globe}
+                    placeholder="my-microsite"
+                    {...field}
+                    onChange={(e) =>
+                      field.onChange(
+                        e.target.value.toLowerCase().replace(/\s+/g, "-"),
+                      )
+                    }
+                  />
+                </FormControl>
+                <p className="truncate text-xs text-gray-500">
+                  {import.meta.env.VITE_PROD_URL}/
+                  <span className="font-medium text-gray-700">
+                    {field.value || "..."}
+                  </span>
+                </p>
+                {field.value !== microsite.slug && (
+                  <p className="text-xs text-amber-600">
+                    Changing the slug changes this microsite's link. The old
+                    link (/{microsite.slug}) will stop working.
+                  </p>
+                )}
                 <FormMessage />
               </FormItem>
             )}
